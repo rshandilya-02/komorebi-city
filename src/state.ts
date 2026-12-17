@@ -30,6 +30,19 @@ export const defaults = {
 export type Profile = typeof defaults;
 export const p = new Vector3(0, 0, 10),
   keys = new Set<string>();
+export const arrows: Record<string, string> = {
+  ArrowRight: "KeyD",
+  ArrowLeft: "KeyA",
+  ArrowUp: "KeyW",
+  ArrowDown: "KeyS",
+};
+export const tapUntil = new Map<string, number>();
+const alias = Object.fromEntries(
+  Object.entries(arrows).map(([arrow, key]) => [key, arrow]),
+);
+export function pressed(code: string) {
+  return keys.has(code) || keys.has(alias[code]);
+}
 export const g = {
   yaw: 0,
   pitch: 0.17,
@@ -68,6 +81,7 @@ export function edit(v: Partial<Profile>) {
 }
 export function menu(menu: string) {
   keys.clear();
+  tapUntil.clear();
   set({ menu, hide: false });
 }
 export function toast(message: string) {

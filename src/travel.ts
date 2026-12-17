@@ -1,7 +1,7 @@
 import * as T from "three";
 import { joint, part, wood, cream, ink, solids } from "./art";
 import { bikes, port, height, clamp, safe } from "./layout";
-import { g, p, toast, keys, state } from "./state";
+import { g, p, toast, pressed, state } from "./state";
 function cycle(root: T.Group) {
   const frame = joint(root);
   const wheels = [-0.58, 0.58].map((z) => {
@@ -117,7 +117,7 @@ export function transport(root: T.Group) {
   }
   function update(dt: number, vel: T.Vector3, night: number) {
     flame.scale.y = 1.42 + Math.sin(g.t * 11) * 0.35;
-    const key = (k: string) => Number(keys.has(k)),
+    const key = (k: string) => Number(pressed(k)),
       run = key("ShiftLeft");
     if (!g.ride) {
       active.light.intensity = 0;

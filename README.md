@@ -15,7 +15,7 @@ Open the Vite URL. Choose **New Journey**, customize your traveller and companio
 
 | Input | Action |
 | --- | --- |
-| WASD, Shift, Space | Walk relative to the camera, run, jump |
+| WASD or arrow keys, Shift, Space | Jog relative to the camera, run faster, jump |
 | Drag on the world, wheel or C | Orbit, zoom or cycle distance |
 | E | Talk, interact, sit, stand or advance text |
 | P | Pet your companion |

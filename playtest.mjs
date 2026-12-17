@@ -36,6 +36,26 @@ try {
     );
     await page.waitForTimeout(480);
   }
+  for (const [code, axis, sign] of [
+    ["d", "x", 1],
+    ["a", "x", -1],
+    ["w", "z", -1],
+    ["s", "z", 1],
+    ["ArrowRight", "x", 1],
+    ["ArrowLeft", "x", -1],
+    ["ArrowUp", "z", -1],
+    ["ArrowDown", "z", 1],
+  ]) {
+    await move(0, 10);
+    const start = await page.evaluate(axis => api.p[axis],axis);
+    await key(code);
+    await page.waitForFunction(
+      ([axis, sign, start]) => (api.p[axis] - start) * sign > 0.08,
+      [axis, sign, start],
+      { timeout: 3000 },
+    );
+    console.log(code, "tap passed");
+  }
   await move(0, 4);
   await page.keyboard.down("w");
   await page.waitForTimeout(1600);

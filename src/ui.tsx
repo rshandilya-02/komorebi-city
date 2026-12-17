@@ -550,7 +550,7 @@ export function UI() {
         )}
         {m === "Controls" && (
           <p>
-            WASD · Walk
+            WASD / Arrow keys · Jog
             <br />
             Shift · Run　 Space · Jump
             <br />

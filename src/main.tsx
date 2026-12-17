@@ -16,7 +16,17 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { Physics, useRapier } from "@react-three/rapier";
 import { useEffect, Suspense, useRef } from "react";
 import * as T from "three";
-import { g, p, keys, state, set, edit } from "./state";
+import {
+  g,
+  p,
+  keys,
+  state,
+  set,
+  edit,
+  arrows,
+  tapUntil,
+  pressed,
+} from "./state";
 import { clamp, height, safe } from "./layout";
 import { solids } from "./art";
 function Runtime() {
@@ -70,8 +80,21 @@ function Runtime() {
       offset = new T.Vector3(),
       focus = new T.Vector3();
     function down(e: KeyboardEvent) {
+      if (arrows[e.code] && (!state().menu || state().menu === "Photo")) {
+        if (
+          e.target instanceof HTMLInputElement ||
+          e.target instanceof HTMLSelectElement
+        )
+          return;
+        e.preventDefault();
+      }
       if (e.repeat) return;
       if (shortcuts(e)) return;
+      const code = arrows[e.code] ?? e.code;
+      if (!state().menu && !g.ride && !g.sit && /^Key[WASD]$/.test(code)) {
+        // Let even a key press released between frames produce a short step.
+        tapUntil.set(code, g.t + 0.07);
+      }
       // A short tap can begin and end between two animation frames.
       if (
         e.code === "Space" &&
@@ -106,6 +129,7 @@ function Runtime() {
     }
     function blur() {
       keys.clear();
+      tapUntil.clear();
     }
     function mouse(e: PointerEvent) {
       if (
@@ -167,7 +191,9 @@ function Runtime() {
           mesh.castShadow =
             mesh.visible && sphere.center.distanceTo(p) < sphere.radius + 34;
         }
-      const axis = (a: string, b: string) => +keys.has(a) - +keys.has(b);
+      const moving = (code: string) =>
+        pressed(code) || (!g.ride && (tapUntil.get(code) ?? -1) > g.t - t);
+      const axis = (a: string, b: string) => +moving(a) - +moving(b);
       let x = axis("KeyD", "KeyA"),
         z = axis("KeyS", "KeyW");
       if (g.sit || state().menu) {
@@ -177,7 +203,11 @@ function Runtime() {
       const s = Math.sin(g.yaw),
         c = Math.cos(g.yaw),
         speed =
-          (keys.has("ShiftLeft") ? 7 : 3.7) / Math.max(1, Math.hypot(x, z));
+          (keys.has("ShiftLeft") || keys.has("ShiftRight")
+            ? 7
+            : g.ride
+              ? 3.7
+              : 5) / Math.max(1, Math.hypot(x, z));
       vel.lerp(
         offset.set(c * x + s * z, 0, c * z - s * x).multiplyScalar(speed),
         1 - Math.exp(-13 * t),

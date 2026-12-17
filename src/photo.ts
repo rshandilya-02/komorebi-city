@@ -1,5 +1,5 @@
 import * as T from "three";
-import { state, g, keys, menu, edit } from "./state";
+import { state, g, pressed, menu, edit } from "./state";
 const eye = new T.Vector3(),
   dir = new T.Vector3(),
   side = new T.Vector3();
@@ -32,7 +32,7 @@ export function fly(c: T.PerspectiveCamera, dt: number) {
     init = false;
   }
   const axis = (a: string, b: string) =>
-      Number(keys.has(a)) - Number(keys.has(b)),
+      Number(pressed(a)) - Number(pressed(b)),
     s = Math.sin(g.yaw),
     co = Math.cos(g.yaw);
   dir.set(-s * Math.cos(g.pitch), -Math.sin(g.pitch), -co * Math.cos(g.pitch));
