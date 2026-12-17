@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Komorebi · Art review</title>
+  <style>
+    body {
+      background: #faf4e7;
+      color: #244c41;
+      font: 16px/1.55 system-ui;
+      margin: 4vh auto;
+      padding: 0 3vw;
+      max-width: 920px;
+    }
+    h1 {
+      font: clamp(32px, 6vw, 56px) Georgia;
+      margin: 0.3em 0;
+    }
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 1.4em 0;
+    }
+    button {
+      border: 0;
+      border-radius: 32px;
+      font: inherit;
+      padding: 0.45em 1.1em;
+      color: inherit;
+      background: #eee2cd;
+      cursor: pointer;
+    }
+    button[aria-pressed="true"] {
+      color: white;
+      background: #285e4f;
+    }
+    figure {
+      position: relative;
+      margin: 0;
+      overflow: hidden;
+      border-radius: 16px;
+      aspect-ratio: 920/574;
+      --split: 48%;
+    }
+    img {
+      width: 100%;
+      position: absolute;
+      inset: 0;
+    }
+    #prior {
+      clip-path: inset(0 calc(100% - var(--split)) 0 0);
+    }
+    span {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      background: #18312bcc;
+      color: white;
+      padding: 4px 12px;
+      border-radius: 16px;
+    }
+    span + span {
+      right: 16px;
+      left: auto;
+    }
+    b {
+      height: 100%;
+      position: absolute;
+      left: var(--split);
+      border-left: 2px solid white;
+    }
+    input {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: ew-resize;
+    }
+    figure:focus-within {
+      outline: 3px solid #bd733e;
+    }
+    p {
+      max-width: 70ch;
+    }
+    small {
+      color: #695a45;
+    }
+  </style>
+  <h1>Komorebi</h1>
+  <small
+    >Drag across the scene or use the arrow keys to compare the same camera
+    position. Moving characters may differ between frames.</small
+  >
+  <nav></nav>
+  <figure>
+    <img id="current" alt="Updated environment" /><img
+      id="prior"
+      alt="Original environment"
+    /><span>Before</span><span>After</span><b></b
+    ><input
+      type="range"
+      value="48"
+      aria-label="Portion showing original view"
+    />
+  </figure>
+  <p></p>
+  <script>
+    const scenes = [
+      [
+        "plaza",
+        "Fountain Square",
+        "A slate circle sets the fountain apart from the walking route. The café has a timber gable, and the bakery has loaves cooling outside.",
+      ],
+      [
+        "lane",
+        "Garden Lane",
+        "Stepping stones connect the street and doorway. Hedge rows, flowers and timber posts define the garden boundary.",
+      ],
+      [
+        "portrait",
+        "Traveller",
+        "A smaller head, articulated legs and grounded shoes change the silhouette. The collar and straps carry the backpack design around to the front.",
+      ],
+      [
+        "evening",
+        "Evening",
+        "The taller tree crowns open the sightline to the café and fountain. Warm windows and pooled lamplight give the evening scene its focal points.",
+      ],
+    ];
+    const q = (s) => document.querySelector(s);
+    for (const [slug, title, note] of scenes) {
+      const button = document.createElement("button");
+      button.innerText = title;
+      button.onclick = () => {
+        for (const item of document.querySelectorAll("button"))
+          item.setAttribute("aria-pressed", item === button);
+        q("#prior").src = "before-" + slug + ".png";
+        q("#current").src = "final-" + slug + ".png";
+        q("p").innerText = note;
+      };
+      q("nav").append(button);
+    }
+    q("button").click();
+    q("input").oninput = (e) =>
+      q("figure").style.setProperty("--split", e.target.value + "%");
+  </script>
+</html>
