@@ -82,10 +82,7 @@ export function transport(root: T.Group) {
   const flame = part(air, "cone", "#ffad33", 0, 3.71, 0, 0.65, 1.5);
   let active = cycles[0],
     speed = 0;
-  function near() {
-    return cycles.find((b) => b.frame.position.distanceTo(p) < 2.8);
-  }
-  function toggle() {
+  function toggle(index = -1) {
     if (g.room || g.sit || state().menu) return;
     if (g.ride === "Balloon") {
       if (p.y - height(p.x, p.z) > 0.42 || !safe(p.x, p.z)) {
@@ -99,14 +96,14 @@ export function transport(root: T.Group) {
     } else if (g.ride) {
       g.ride = "";
       speed = 0;
-    } else if (p.distanceTo(air.position) < 3.5) {
+    } else if (index === -1 && p.distanceTo(air.position) < 3.5) {
       g.ride = "Balloon";
       p.copy(air.position);
       g.pitch = 0.43;
       g.vy = 0;
       toast("Space rise · Shift descend · L return");
     } else {
-      const b = near();
+      const b = cycles[index];
       if (b) {
         active = b;
         g.ride = "Bike";
@@ -115,7 +112,7 @@ export function transport(root: T.Group) {
       } else toast("Move closer to a bicycle or balloon");
     }
   }
-  function update(dt: number, vel: T.Vector3, night: number) {
+  function update(dt: number, vel: T.Vector3, night: number, wind?: number[]) {
     flame.scale.y = 1.42 + Math.sin(g.t * 11) * 0.35;
     const key = (k: string) => Number(pressed(k)),
       run = key("ShiftLeft");
@@ -140,6 +137,11 @@ export function transport(root: T.Group) {
       let X = clamp(p.x + dt * vel.x * 4, -212, 212),
         Z = clamp(p.z + dt * vel.z * 4, -206, 187);
       let Y = p.y + dt * (key("Space") - run) * 11;
+      if (wind && !g.land) {
+        X = clamp(X + dt * wind[0], -212, 212);
+        Y += dt * wind[1];
+        Z = clamp(Z + dt * wind[2], -206, 187);
+      }
       if (g.land) {
         const d = Math.hypot(p.x - x, p.z - z);
         const f = Math.min(1, (dt * 32) / Math.max(0.01, d));
@@ -164,15 +166,31 @@ export function transport(root: T.Group) {
     }
   }
   return {
+    recall() {
+      air.position.copy(base);
+      g.land = false;
+    },
     toggle,
     update,
-    prompt: () =>
-      g.ride
-        ? "F · Dismount"
-        : near()
-          ? "F · Ride bicycle"
-          : p.distanceTo(air.position) < 3.5
-            ? "F · Board balloon"
-            : "",
+    vehicles: [
+      ...cycles.map((bike, i) => ({
+        id: "bike.0" + (i + 1),
+        kind: "vehicle" as const,
+        label: "F · Ride bicycle",
+        point: bike.frame.position,
+        space: "",
+        range: 2.8,
+        run: () => toggle(i),
+      })),
+      {
+        id: "hill.launch",
+        kind: "vehicle" as const,
+        label: "F · Board balloon",
+        point: air.position,
+        space: "",
+        range: 3.5,
+        run: () => toggle(),
+      },
+    ],
   };
 }

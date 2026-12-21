@@ -20,9 +20,9 @@ try {
     await page.screenshot({ path: name + ".png", timeout: 15000 });
     console.log(name, await page.locator("body").innerText());
   };
-  await page.getByText("New Journey").waitFor();
+  await page.getByText("Free exploration").waitFor();
   await snap("start");
-  await page.getByText("New Journey").click();
+  await page.getByText("Free exploration").click();
   await snap("person");
   await page.getByText("Set out").click();
   await snap("game");

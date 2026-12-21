@@ -22,8 +22,15 @@ try {
       return api.state().ready;
     });
   await bind();
-  await page.getByText("New Journey").click();
+  await page.getByText("Free exploration").click();
   await page.getByText("Set out").click();
+  await page.evaluate(async () => {
+    const url = performance.getEntriesByType("resource").find(e=>e.name.includes("/src/campaign/game.ts"))
+    const {events} = await import(url.name)
+    window.rides = []
+    events.on("PLAYER_MOUNTED_VEHICLE", ride => rides.push("+"+ride))
+    events.on("PLAYER_DISMOUNTED_VEHICLE", ride => rides.push("-"+ride))
+  });
   const key = (k) => page.keyboard.press(k);
   const wait = (fn) => page.waitForFunction(fn, null, { timeout: 12000 });
   async function move(x, z) {
@@ -115,7 +122,9 @@ try {
   await wait(() => !api.g.land);
   await key("f");
   await wait(() => !api.g.ride);
-  console.log("vehicles passed");
+  await wait(()=>rides.length===4)
+  assert.deepEqual(await page.evaluate(()=>rides),["+Bike","-Bike","+Balloon","-Balloon"])
+  console.log("vehicles and mount events passed");
   await move(-86, 118);
   await wait(() => api.state().s.found.includes("Old cherry"));
   await key("m");
@@ -140,7 +149,9 @@ try {
     () => api.state().s.found.includes("Old cherry") && api.p.x === -86,
   );
   console.log("discovery, map, environment, photo, reload passed");
-  await page.evaluate(() => localStorage.setItem("komorebi.v1", "{broken"));
+  await page.evaluate(() => {
+    for(const k of ["komorebi.v1","komorebi.v2","komorebi.v2.previous"])localStorage.setItem(k,"{broken")
+  });
   await page.reload();
   await bind();
   assert.equal(await page.getByText("Continue").count(), 0);

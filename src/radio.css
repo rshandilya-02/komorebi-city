@@ -1,0 +1,219 @@
+.radio-player {
+  position: absolute;
+  z-index: 3;
+  right: 1.6rem;
+  top: 5.4rem;
+  width: 15.6rem;
+  max-width: 92vw;
+  padding: 0.43rem;
+  color: #285747;
+  background: linear-gradient(125deg, #fff9eef7, #f5e8cef2);
+  border: 1px solid #fffaf0bd;
+  border-radius: 2.5rem;
+  box-shadow: 0 5px 22px #3728102e;
+  backdrop-filter: blur(14px);
+  font-size: 0.85rem;
+  transition: width 0.2s ease;
+}
+.radio-player.stats-on {
+  top: 11rem;
+}
+.radio-player.open {
+  border-radius: 1.35rem;
+  width: 19rem;
+  padding: 0.7rem;
+  max-height: calc(100vh - 10rem);
+  overflow: auto;
+}
+.radio-row,
+.radio-player button.radio-info {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.radio-player button {
+  background: transparent;
+  padding: 0.54rem;
+  color: inherit;
+  flex-shrink: 0;
+}
+.radio-player button:hover {
+  background: #375a4612;
+  transform: none;
+}
+.radio-player .radio-play {
+  background: #255a4c;
+  color: #fff8df;
+  width: 2.6rem;
+  height: 2.6rem;
+  box-shadow: inset 0 0 0 3px #ffffff17;
+}
+.radio-player .radio-play:hover {
+  background: #377665;
+}
+.radio-play svg {
+  fill: currentColor;
+}
+.radio-player button.radio-info {
+  text-align: left;
+  flex: 1;
+  padding: 0.12rem 0.38rem;
+  justify-content: space-between;
+  min-width: 0;
+}
+.radio-info span {
+  flex: 1;
+  min-width: 0;
+}
+.radio-player input,
+.radio-player select {
+  max-width: 100%;
+}
+.radio-info strong {
+  margin: 0;
+  font:
+    bold 1rem Georgia,
+    serif;
+}
+.radio-player small,
+.radio-player strong {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.radio-player small,
+.radio-credit {
+  font-weight: 400;
+  font-size: 0.735rem;
+  color: #645a49;
+}
+.radio-credit {
+  text-align: center;
+  margin: 0.38rem auto;
+  overflow-wrap: anywhere;
+}
+.radio-tune {
+  margin-top: 0.65rem;
+  border-top: 1px solid #9f764933;
+  padding-top: 0.55rem;
+}
+.radio-player select,
+.radio-player input[type="url"] {
+  min-width: 0;
+  flex: 1;
+  background: #fffaf1;
+  border-radius: 0.8rem;
+  padding: 0.46rem;
+  border: 1px solid #98734640;
+  text-align: center;
+  color: #254d40;
+}
+.radio-player input[type="range"] {
+  accent-color: #347967;
+  min-width: 0;
+  flex: 1;
+  cursor: pointer;
+}
+.radio-player output {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  min-width: 2.4rem;
+}
+.radio-player button.radio-source {
+  margin: auto;
+  font-size: 0.76rem;
+  color: #815429;
+  padding: 0.4rem 0.7rem;
+}
+.radio-player form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.35rem;
+}
+.radio-player form small {
+  width: 100%;
+}
+.radio-player form button {
+  background: #e5dac2;
+}
+.radio-player form button:disabled {
+  opacity: 0.48;
+}
+.radio-info i {
+  height: 1.3rem;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.radio-info b {
+  height: 75%;
+  width: 3px;
+  background: #bf723e;
+  border-radius: 3px;
+  animation: radio-pulse 0.85s ease-in-out infinite alternate;
+}
+.radio-info b:nth-child(2) {
+  animation-delay: -0.5s;
+  height: 100%;
+}
+.radio-info b:nth-child(3) {
+  animation-delay: -0.24s;
+}
+.radio-info b:last-child {
+  animation-delay: -0.72s;
+  height: 50%;
+}
+@keyframes radio-pulse {
+  from {
+    transform: scaleY(0.23);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@media (max-width: 700px), (max-height: 680px) {
+  .radio-player {
+    right: 0.7rem;
+  }
+}
+@media (max-width: 570px) {
+  .radio-player:not(.open) {
+    width: auto;
+  }
+  .radio-player:not(.open) .radio-info span {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .radio-player,
+  .radio-info b {
+    animation: none;
+    transition: none;
+  }
+}
+.fm-directory summary {
+  text-align: center;
+  color: #714928;
+  font-weight: bold;
+  display: block;
+  cursor: pointer;
+  font-size: 0.8rem;
+  padding: 0.42rem;
+}
+
+.fm-directory input {
+  flex: 1;
+  min-width: 0;
+  border-radius: 1rem;
+  padding: 0.45rem;
+  background: #fff9ef;
+}
+.fm-directory button {
+  overflow-wrap: anywhere;
+}
+.fm-directory[open] {
+  padding-bottom: 0.4rem;
+}

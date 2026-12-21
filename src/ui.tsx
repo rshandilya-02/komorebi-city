@@ -1,3 +1,7 @@
+import { campaign as storyState } from "./campaign/controller";
+import { QuestJournal, journalKey } from "./campaign/QuestUI";
+import { DialoguePanel, dialogueKey } from "./campaign/DialoguePanel";
+import { guide } from "./campaign/guide";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
@@ -23,7 +27,8 @@ import {
   Compass,
 } from "lucide-react";
 import { useGame, g, p, state, edit, menu, toast, set } from "./state";
-import { read, reset, save, start } from "./saves";
+import { blocked } from "./campaign/modes";
+import { saveProfile, read, reset, save, start } from "./saves";
 import { district, secrets } from "./layout";
 import { weathers } from "./sky";
 import { photo, capture } from "./photo";
@@ -31,10 +36,12 @@ import { Atlas } from "./Atlas";
 import { outside, leave } from "./rooms";
 import "./style.css";
 let atTitle = true,
+  story = false,
   newGame = false,
   previous = "Pause";
 export function open(page: string) {
   if (page === "Photo") {
+    if (blocked("camera")) return;
     photo();
     return;
   }
@@ -50,15 +57,7 @@ export function open(page: string) {
 function back() {
   if (state().menu === "Photo") photo();
   else if (atTitle) {
-    if (state().menu === "Settings" && read())
-      try {
-        localStorage.setItem(
-          "komorebi.v1",
-          JSON.stringify({ ...read(), s: state().s }),
-        );
-      } catch {
-        toast("Storage unavailable");
-      }
+    if (state().menu === "Settings") saveProfile();
     open("Welcome");
   } else if (["Pause", "Talk"].includes(state().menu)) menu("");
   else menu(previous);
@@ -66,6 +65,19 @@ function back() {
 export function shortcuts(e: KeyboardEvent) {
   const m = state().menu,
     k = e.code;
+  if (m === "Talk") {
+    dialogueKey(e);
+    return true;
+  }
+  if (m === "Journal" && k === "KeyJ") {
+    back();
+    return true;
+  }
+  if (m === "Journal" && journalKey(e)) return true;
+  if (!m && k === "KeyJ") {
+    open("Journal");
+    return true;
+  }
   if (k === "Escape") {
     if (!m) open("Pause");
     else back();
@@ -77,10 +89,6 @@ export function shortcuts(e: KeyboardEvent) {
       e.target instanceof HTMLSelectElement)
   )
     return true;
-  if (m === "Talk" && ["KeyE", "Enter", "Space"].includes(k)) {
-    document.getElementById("advance")?.click();
-    return true;
-  }
   if ((!m || m === "Photo") && k === "KeyH") {
     set({ hide: !state().hide });
     return true;
@@ -104,34 +112,11 @@ export function shortcuts(e: KeyboardEvent) {
   else return false;
   return true;
 }
-function Talk() {
-  const { speaker, line } = useGame(),
-    [i, type] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => type((x) => Math.min(line.length, x + 1)), 32);
-    return () => clearInterval(id);
-  }, [line]);
-  return (
-    <motion.article
-      initial={{ opacity: 0, y: 22 }}
-      animate={{ opacity: 1, y: 0 }}
-    >
-      <button className="close" onClick={back}>
-        <X />
-      </button>
-      <strong>{speaker}</strong>
-      <p>{line.slice(0, i)}</p>
-      <button
-        id="advance"
-        onClick={() => (i < line.length ? type(line.length) : back())}
-      >
-        {i < line.length ? "Skip" : "Continue"} <ArrowRight />
-      </button>
-    </motion.article>
-  );
-}
 export function UI() {
-  const { s, menu: m, hide, ready } = useGame();
+  const s = useGame((a) => a.s),
+    m = useGame((a) => a.menu),
+    hide = useGame((a) => a.hide),
+    ready = useGame((a) => a.ready);
   const [, render] = useState(0);
   useEffect(() => {
     const ui = setInterval(() => render((x) => x + 1), 190);
@@ -151,10 +136,13 @@ export function UI() {
     else if (!m) atTitle = false;
   }, [m]);
   const pos = g.room ? outside : p,
-    h = s.hour,
-    clock = [Math.floor(h), Math.floor(h * 60) % 60]
-      .map((n) => String(n).padStart(2, "0"))
-      .join(":");
+    h = guide.dawn ? 7 : s.hour,
+    clock =
+      g.serviceClock ||
+      guide.clock ||
+      [Math.floor(h), Math.floor(h * 60) % 60]
+        .map((n) => String(n).padStart(2, "0"))
+        .join(":");
   const Weather =
     s.weather === "Rain"
       ? CloudRain
@@ -235,7 +223,7 @@ export function UI() {
     atTitle = false;
     newGame = false;
     previous = "";
-    start(fresh);
+    start(fresh, fresh && story);
   }
   if (!ready)
     return (
@@ -244,7 +232,7 @@ export function UI() {
         Growing Komorebi…
       </div>
     );
-  if (hide) return null;
+  if (hide && m !== "Talk" && !guide.active) return null;
   if (!m)
     return (
       <>
@@ -259,7 +247,7 @@ export function UI() {
           </button>
         </div>
         <div className="right">
-          <button onClick={photo} title="Photo mode · V">
+          <button onClick={() => open("Photo")} title="Photo mode · V">
             <Camera />
           </button>
           <button onClick={() => open("Pause")} title="Pause · Esc">
@@ -268,19 +256,28 @@ export function UI() {
         </div>
         {s.mini && <Atlas mini />}
         <div className="pet">
-          <button
-            onClick={() => {
-              if (!g.sit && !g.ride) {
-                g.timer = g.t + 2;
-                g.action = "Pet";
-              }
-            }}
-          >
+          <button onClick={() => g.pet()}>
             <PawPrint />
             {s.buddy} <kbd>P</kbd>
           </button>
+          {storyState.getCampaignState().guardians.includes("zephi") && (
+            <span
+              style={{
+                background: "#163953de",
+                color: "white",
+                padding: "7px 12px",
+                borderRadius: 24,
+                fontSize: 13,
+              }}
+            >
+              G · Wind Whisper{" "}
+              {storyState.getCampaignState().guardians.includes("kiro")
+                ? " · Z Rewind"
+                : ""}
+            </span>
+          )}
         </div>
-        {g.way && (
+        {g.way && g.room !== "Sunken Plaza" && (
           <div className="way">
             <Compass
               style={{
@@ -299,7 +296,13 @@ export function UI() {
               ? g.message
               : g.sit
                 ? "E · Stand up"
-                : g.near.startsWith("F ·")
+                : g.near.startsWith("F ·") ||
+                    g.near.startsWith("R ·") ||
+                    g.near.startsWith("G ·") ||
+                    g.near.startsWith("Z ·") ||
+                    g.near.startsWith("X ·") ||
+                    g.near.startsWith("U ·") ||
+                    g.near.startsWith("Y ·")
                   ? g.near
                   : "E · " + g.near}
           </div>
@@ -326,7 +329,9 @@ export function UI() {
             {read() && (
               <button className="primary" onClick={() => begin(false)}>
                 <Play />
-                Continue
+                {read()?.campaign.progress.ending === "D"
+                  ? "Continue Tomorrow"
+                  : "Continue"}
                 <ArrowRight />
               </button>
             )}
@@ -337,6 +342,7 @@ export function UI() {
                   !read() ||
                   confirm("Replace your saved journey when you set out?")
                 ) {
+                  story = true;
                   newGame = true;
                   open("Character");
                 }
@@ -344,6 +350,20 @@ export function UI() {
             >
               <Compass />
               New Journey{!read() && <ArrowRight />}
+            </button>
+            <button
+              onClick={() => {
+                if (
+                  !read() ||
+                  confirm("Replace your saved journey when you set out?")
+                ) {
+                  story = false;
+                  newGame = true;
+                  open("Character");
+                }
+              }}
+            >
+              Free exploration
             </button>
             <button
               onClick={() => {
@@ -373,7 +393,7 @@ export function UI() {
         </button>
       </div>
     );
-  if (m === "Talk") return <Talk />;
+  if (m === "Talk") return <DialoguePanel />;
   return (
     <div
       className={"scrim " + (m === "Photo" || m === "Character" ? "side" : "")}
@@ -414,7 +434,13 @@ export function UI() {
             ))}
             <button
               onClick={() => {
-                toast(save() ? "Saved on this device" : "Save failed");
+                toast(
+                  guide.active
+                    ? "Continue returns to the start of the night."
+                    : save()
+                      ? "Saved on this device"
+                      : "Save failed",
+                );
                 menu("");
               }}
             >
@@ -480,11 +506,7 @@ export function UI() {
               onClick={() => {
                 if (newGame) begin(true);
                 else {
-                  if (atTitle && read())
-                    localStorage.setItem(
-                      "komorebi.v1",
-                      JSON.stringify({ ...read(), s }),
-                    );
+                  if (atTitle) saveProfile();
                   back();
                 }
               }}
@@ -561,7 +583,7 @@ export function UI() {
             Cycle · W pedal, S brake, A/D steer, B bell
             <br />
             Balloon · Space rise, Shift descend, L return
-            <br />M · Map　 T · Time　 V · Photo
+            <br />J · Journal　 M · Map　 T · Time　 V · Photo
             <br />H · Hide interface　 Esc · Pause or back
           </p>
         )}
@@ -575,6 +597,7 @@ export function UI() {
           </p>
         )}
         {m === "Map" && <Atlas />}
+        {m === "Journal" && <QuestJournal />}
         {m === "Journal" &&
           (s.found.length ? (
             s.found.map((n) => (

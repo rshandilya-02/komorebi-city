@@ -1,3 +1,5 @@
+import { campaign as c } from "./campaign/controller";
+import { keyOwned } from "./campaign/day";
 import * as T from "three";
 import { part, wood, cream, green, joint, batch } from "./art";
 import { g, p, menu, edit, talk, state } from "./state";
@@ -6,12 +8,20 @@ export const outside = new T.Vector3();
 let facing = 0,
   yaw = 0;
 export const roomActions: {
+  anchor: string;
   x: number;
   z: number;
   label: string;
   run: () => void;
 }[] = [];
 export function enter(name: string) {
+  if (name === "Home" && c.hasCompletedCinematic("S01")) {
+    if (!keyOwned(c.getCampaignState())) {
+      talk("Home", "The door is locked. Ben at East Station has your key.");
+      return;
+    }
+    c.discoverLocation("home.path");
+  }
   outside.copy(p);
   yaw = g.yaw;
   facing = g.face;
@@ -29,6 +39,11 @@ export function leave() {
 }
 export function furnish(root: T.Group, name: string) {
   root.traverse((o) => {
+    if (o instanceof T.Mesh && o.material.map instanceof T.CanvasTexture) {
+      o.material.map.dispose();
+      o.material.dispose();
+      o.geometry.dispose();
+    }
     if (o instanceof T.Mesh && o.material.vertexColors) o.geometry.dispose();
     if (o instanceof T.InstancedMesh) {
       o.dispose();
@@ -37,10 +52,27 @@ export function furnish(root: T.Group, name: string) {
   });
   root.clear();
   roomActions.length = 0;
-  if (!name) return;
+  if (
+    !name ||
+    name === "Sunken Plaza" ||
+    name === "Cloud Islands" ||
+    name === "Clock Tower" ||
+    name === "Underground Shelter" ||
+    name === "Forgotten District" ||
+    name === "Heart of Resonance" ||
+    name === "Last Train" ||
+    name === "Memory Archive"
+  )
+    return;
   const r = joint(root);
-  function use(x: number, z: number, label: string, run: () => void) {
-    roomActions.push({ x: x + 600, z, label, run });
+  function use(
+    anchor: string,
+    x: number,
+    z: number,
+    label: string,
+    run: () => void,
+  ) {
+    roomActions.push({ anchor, x: x + 600, z, label, run });
   }
   function box(
     c: string,
@@ -76,11 +108,12 @@ export function furnish(root: T.Group, name: string) {
     box(wood, k * 3, 2, -4.88, 3, 3, 0.16);
     box("#aadddd", k * 3, 2, -4.77, 2.7, 2.7, 0.12);
     box(cream, k * 3, 2, -4.66, 0.12, 2.7, 0.12);
+    if (name === "Home" && k === 1) continue;
     part(r, "post", wood, k * 5, 0.38, -3, 0.9, 0.76);
     part(r, "orb", green, k * 5, 1.33, -3, 1.29, 1.95, 1.27);
   }
   box(wood, 0, 0.04, 4.5, 2.3, 0.08, 0.87);
-  use(0, 4.5, "Go outside", leave);
+  use("exit", 0, 4.5, "Go outside", leave);
   const host = name === "Café" ? "Sora" : name === "Library" ? "Emi" : "";
   if (host) {
     human(root, {
@@ -89,7 +122,7 @@ export function furnish(root: T.Group, name: string) {
       coat: name === "Café" ? green : "#ac584a",
       style: "Bun",
     }).root.position.set(602.9, 0.12, -3.36);
-    use(2.9, -2.8, host, () =>
+    use("host", 2.9, -2.8, host, () =>
       talk(
         host,
         name === "Café"
@@ -98,12 +131,17 @@ export function furnish(root: T.Group, name: string) {
       ),
     );
   }
-  box(wood, 2.8, 0.55, -2, 4, 1.1, 1);
-  for (let j = 0; j < 5; j++)
-    part(r, "post", cream, 1.4 + j * 0.67, 1.22, -2, 0.26, 0.26);
+  if (
+    name !== "Home" &&
+    !(name === "Lighthouse" && c.getCampaignState().completed.includes("MQ04"))
+  ) {
+    box(wood, 2.8, 0.55, -2, 4, 1.1, 1);
+    for (let j = 0; j < 5; j++)
+      part(r, "post", cream, 1.4 + j * 0.67, 1.22, -2, 0.26, 0.26);
+  }
   part(r, "post", "#aa5944", -2, 0.37, 0.62, 2.3, 0.74, 1.1);
   box(cream, -2, 0.83, 0.2, 2.2, 0.74, 0.22);
-  use(-2, 0.62, "Take a seat", () => {
+  use("seat", -2, 0.62, "Take a seat", () => {
     g.sit = true;
     p.set(598, 0.31, 0.62);
     g.face = 0;
@@ -148,7 +186,7 @@ export function furnish(root: T.Group, name: string) {
           0.54,
         );
     }
-    use(-3, -3.25, name === "Cabin" ? "Old diary" : "Read", () =>
+    use("book", -3, -3.25, name === "Cabin" ? "Old diary" : "Read", () =>
       talk(
         name === "Cabin" ? "August 16" : "Between pages",
         "A silver thread of rain / stitches the lake to the sky. / I put my book down.",
@@ -159,19 +197,137 @@ export function furnish(root: T.Group, name: string) {
     box(wood, -4, 0.32, 2, 2, 0.64, 3.6);
     box("#789caa", -4, 0.72, 2, 2, 0.28, 3.5);
     box(cream, -4, 0.97, 0.69, 1.7, 0.28, 0.76);
-    use(-3, 2, "Sleep until morning", () => {
-      edit({ hour: 8 });
-      talk("Morning", "Sunlight has found the foot of your bed.");
-    });
+    const rest = () =>
+      name === "Home" && c.getCampaignState().completed.includes("PQ01");
+    use(
+      "bed",
+      -3,
+      2,
+      rest() && !c.hasStoryFlag("resetSeen") ? "Rest" : "Sleep until morning",
+      () => {
+        if (rest() && !c.hasStoryFlag("resetSeen")) {
+          c.setStoryFlag("firstNightReady");
+          talk(
+            "Evening",
+            "You settle in for the evening. Something about tonight feels different.",
+          );
+          return;
+        }
+        edit({ hour: 8 });
+        talk("Morning", "Sunlight has found the foot of your bed.");
+      },
+    );
     if (name === "Home") {
-      box("#658d8f", 2.8, 1.93, -4.3, 3.3, 1, 1);
-      box(wood, 2.1, 0.72, -1.46, 0.13, 0.58, 0.06);
+      if (
+        c.hasStoryFlag("resetSeen") &&
+        !c.getCampaignState().clues.includes("blueFeather")
+      ) {
+        const feather = joint(root, 598.95, 1.08, 0.91);
+        feather.rotation.z = -0.8;
+        for (let i = 0; i < 9; i++)
+          for (const side of [-1, 1])
+            part(
+              feather,
+              "orb",
+              i % 2 ? "#79eaff" : "#458dea",
+              0.044 * side,
+              i * 0.043,
+              0,
+              0.074,
+              0.165,
+              0.042,
+              -side * 0.62,
+            );
+        part(feather, "post", "#eeffff", 0, 0.14, 0, 0.016, 0.61);
+        feather.add(new T.PointLight("#52dcff", 2, 2));
+        use("feather", -1.05, 0.91, "Blue feather", () => {
+          if (c.collectClue("blueFeather")) {
+            feather.visible = false;
+            talk(
+              "Blue feather",
+              "An unfamiliar blue feather. It feels strangely warm. You don't remember bringing it home.",
+            );
+          }
+        });
+      }
+      box(wood, 2.65, 0.9, -3.65, 3.8, 0.13, 0.97);
+      for (const x of [1, 4.2]) box(wood, x, 0.45, -3.65, 0.15, 0.9, 0.74);
+      box("#ffdb97", 2.8, 2, -3.78, 2.85, 1.26, 0.07);
+      for (const x of [1.36, 2.8, 4.24])
+        box(wood, x, 2, -3.71, 0.07, 1.36, 0.08);
+      part(r, "post", "#b96f52", 3.95, 1.18, -3.4, 0.42, 0.43);
+      for (let i = -2; i <= 2; i++)
+        part(
+          r,
+          "orb",
+          green,
+          3.95 + 0.106 * i,
+          1.56,
+          -3.4,
+          0.19,
+          0.57,
+          0.15,
+          -i * 0.5,
+        );
+      box(wood, 1.61, 1.34, -3.34, 1, 0.76, 0.09);
+      box("#d9bd95", 1.61, 1.34, -3.28, 0.89, 0.64, 0.04);
+      part(r, "orb", "#83695e", 1.53, 1.32, -3.24, 0.2, 0.36, 0.05);
+      part(r, "orb", "#83695e", 1.53, 1.51, -3.24, 0.14);
+      part(r, "orb", wood, 1.79, 1.18, -3.24, 0.22, 0.15, 0.05);
+      box(cream, 4.94, 2.84, -4.61, 1.08, 1.35, 0.05);
+      const paper = document.createElement("canvas");
+      paper.width = 256;
+      paper.height = 320;
+      const pen = paper.getContext("2d")!;
+      pen.fillStyle = cream;
+      pen.fillRect(0, 0, 256, 320);
+      pen.textAlign = "center";
+      pen.fillStyle = wood;
+      pen.font = "bold 38px Georgia";
+      pen.fillText("September", 128, 62);
+      pen.font = "bold 126px Georgia";
+      pen.fillText("17", 128, 216);
+      pen.strokeStyle = "#3472ae";
+      pen.lineWidth = 7;
+      pen.beginPath();
+      pen.ellipse(128, 176, 98, 85, -0.15, 0, Math.PI * 2);
+      pen.stroke();
+      const tex = new T.CanvasTexture(paper);
+      tex.colorSpace = T.SRGBColorSpace;
+      const sheet = new T.Mesh(
+        new T.PlaneGeometry(1.08, 1.35),
+        new T.MeshBasicMaterial({ map: tex }),
+      );
+      sheet.position.set(604.94, 2.84, -4.56);
+      root.add(sheet);
+      use("photo", 1.6, -3, "Framed photograph", () => {
+        const s = c.getCampaignState(),
+          changed =
+            s.clues.includes("photo") &&
+            s.met.filter((n) => n !== "npc.ben").length >= 3;
+        if (c.hasCompletedCinematic("S01"))
+          c.collectClue(changed ? "changedPhoto" : "photo");
+        talk(
+          "Photograph",
+          changed
+            ? "Three people stand beside the fountain. You recognize two of them. Wasn't the third person standing somewhere else before?"
+            : "A photograph of this house. Someone stands beside a small animal outside the door. The face is too blurred to recognize.",
+        );
+      });
+      use("calendar", 4.6, -3.8, "Wall calendar", () => {
+        if (c.hasCompletedCinematic("S01")) c.collectClue("calendar");
+        talk(
+          "Calendar",
+          "September 17. Someone has circled today's date in blue ink.",
+        );
+      });
+
       part(r, "post", wood, -1, 0.17, -2, 1.51, 0.34);
       part(r, "post", cream, -1, 0.36, -2, 1.29, 0.08);
-      use(4, 2, "Change clothes", () => menu("Character"));
+      use("wardrobe", 4, 2, "Change clothes", () => menu("Character"));
       box(wood, 5, 1.44, 2, 1, 2.9, 2);
       part(r, "post", "#c66c46", 2, 0.14, 2, 1.37, 0.28);
-      use(0, -3, "Switch lamp", () => {
+      use("lamp", 0, -3, "Switch lamp", () => {
         g.lights = !g.lights;
         light.visible = g.lights;
       });
@@ -197,13 +353,18 @@ export function furnish(root: T.Group, name: string) {
       if (name === "Flowers")
         part(r, "orb", i % 2 ? "#ff8bac" : "#fad96b", x, 1.48, z, 0.52);
     }
-    use(-2, -1.4, name === "Bakery" ? "Taste a roll" : "Smell the roses", () =>
-      talk(
-        name,
-        name === "Bakery"
-          ? "Still warm, with a little lemon zest."
-          : "They smell faintly of apples.",
-      ),
+    use(
+      "sample",
+      -2,
+      -1.4,
+      name === "Bakery" ? "Taste a roll" : "Smell the roses",
+      () =>
+        talk(
+          name,
+          name === "Bakery"
+            ? "Still warm, with a little lemon zest."
+            : "They smell faintly of apples.",
+        ),
     );
   }
   if (name === "Station") {
@@ -214,7 +375,7 @@ export function furnish(root: T.Group, name: string) {
       }
     for (let i = 0; i < 6; i++)
       box(i % 2 ? wood : cream, 0, 1.64 + i * 0.3, -4.72, 4, 0.29, 0.23);
-    use(0, -3, "Timetable", () =>
+    use("timetable", 0, -3, "Timetable", () =>
       talk("Last train", "18:15  ·  Spruce Pass     /     21:40  ·  Moon Bay"),
     );
   }
@@ -229,7 +390,7 @@ export function furnish(root: T.Group, name: string) {
         0.27,
         1,
       );
-    use(-3, -1, "Look out to sea", () => {
+    use("deck", -3, -1, "Look out to sea", () => {
       leave();
       g.yaw = Math.PI;
       g.pitch = 0.36;

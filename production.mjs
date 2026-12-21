@@ -25,10 +25,10 @@ try {
       errors.push(r.url());
   });
   await page.goto("http://127.0.0.1:4186");
-  await page.getByText("New Journey").waitFor();
+  await page.getByText("Free exploration").waitFor();
   await page.waitForTimeout(2300);
   await page.screenshot({ path: "welcome.png" });
-  await page.getByText("New Journey").click();
+  await page.getByText("Free exploration").click();
   await page.getByText("Set out").click();
   await page.getByText("Fountain Square").waitFor();
   await page.waitForTimeout(2600);

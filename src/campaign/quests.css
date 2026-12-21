@@ -1,0 +1,125 @@
+.quest-hud {
+  position: absolute;
+  pointer-events: none;
+  left: 1.5rem;
+  top: 6rem;
+  width: min(19rem, calc(100vw - 3rem));
+  padding: 1rem 1.1rem;
+  background: linear-gradient(125deg, #fff9eaf5, #fff8e6dc);
+  border: 1px solid #fff9edc7;
+  border-radius: 1.15rem;
+  backdrop-filter: blur(9px);
+  box-shadow: 0 5px 22px #44311623;
+  animation: quest-arrive 0.38s ease-out;
+  color: #463d31;
+}
+.quest-caption,
+.quest-step,
+[data-quest-journal] h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.quest-caption,
+[data-quest-journal] h3 {
+  color: var(--pine);
+  letter-spacing: 0.105em;
+  text-transform: uppercase;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+.quest-caption kbd,
+.quest-step b {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.quest-step.secondary {
+  color: var(--pine);
+  margin-top: 0.22rem;
+}
+.quest-hud strong,
+.quest-card strong {
+  display: block;
+  font:
+    600 1.12rem/1.2 Georgia,
+    serif;
+  margin: 0.45rem 0;
+}
+.quest-step,
+.quest-card,
+[data-quest-journal] {
+  font-size: 0.86rem;
+}
+.quest-rail {
+  display: flex;
+  gap: 4px;
+  margin-top: 0.8rem;
+}
+.quest-rail span {
+  height: 4px;
+  flex: 1;
+  background: #dcd8c5;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.quest-rail i {
+  display: block;
+  background: var(--pine);
+  height: 100%;
+  transition: width 0.45s ease;
+}
+.quest-hud.earned {
+  background: #e5f3daef;
+}
+[data-quest-journal] h3 {
+  margin: 1.25rem 0 0.45rem;
+}
+.quest-card {
+  padding: 0.7rem 1rem;
+  border-radius: 1rem;
+  background: #ede9d677;
+}
+.quest-card button {
+  margin: 0.65rem 0 0.2rem;
+  background: var(--pine);
+  color: white;
+}
+.quest-card button:focus-visible {
+  outline: 3px solid #d89546;
+  outline-offset: 2px;
+}
+.quest-row {
+  margin-top: 0.45rem;
+  color: var(--pine);
+}
+@keyframes quest-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-7px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quest-hud {
+    animation: none;
+  }
+  .quest-rail i {
+    transition: none;
+  }
+}
+.quest-hud.beside-map {
+  top: 15rem;
+}
+@media (max-height: 570px) {
+  .quest-hud.beside-map {
+    top: 5.5rem;
+    left: 11rem;
+    width: min(18rem, 55vw);
+  }
+}
+@media (max-width: 600px) {
+  .quest-hud {
+    left: 0.8rem;
+    top: 5rem;
+    padding: 0.65rem 0.85rem;
+  }
+}

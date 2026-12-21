@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Komorebi, a peaceful browser exploration game",
   "scripts": {
-    "test": "node --test tests.mjs",
+    "test": "node --test tests.mjs campaign.test.mjs quest.test.mjs dialogue.test.mjs cinematic.test.mjs day.test.mjs night.test.mjs forest.test.mjs radio.test.mjs",
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview"

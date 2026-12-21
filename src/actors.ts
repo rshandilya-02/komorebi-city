@@ -1,3 +1,7 @@
+import { guide, lead, guideForest } from "./campaign/guide";
+import { campaign } from "./campaign/controller";
+import { noticing } from "./campaign/hints";
+import { events } from "./campaign/game";
 import { footShadow } from "./gardens";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import * as T from "three";
@@ -212,7 +216,9 @@ export function human(parent: T.Group, a = defaults) {
   return {
     root,
     body,
-    move(t: number, v: number, pose = "") {
+    pack,
+    head,
+    move(t: number, v: number, pose = "", sleep = 0, turn = 0) {
       const dt = Math.min(0.08, t - last);
       last = t;
       const sit = pose === "Sit",
@@ -241,11 +247,16 @@ export function human(parent: T.Group, a = defaults) {
       body.rotation.z = 0.036 * b;
       body.rotation.y = -0.102 * b;
       pack.position.y = 0.175 + 0.023 * blend * Math.sin(stride * 2 - 0.47);
-      head.rotation.y = 0.14 * Math.sin(t * 1.37) * (1 - blend) + 0.095 * b;
-      head.rotation.x = -body.rotation.x * 0.57 + 0.031 * Math.sin(t * 2.19);
+      head.rotation.y =
+        turn + 0.14 * Math.sin(t * 1.37) * (1 - blend) + 0.095 * b;
+      head.rotation.x =
+        0.45 * sleep - body.rotation.x * 0.57 + 0.031 * Math.sin(t * 2.19);
       head.rotation.z = -0.038 * b + 0.031 * Math.sin(t * 1.75);
       eyes.forEach((e, i) => {
-        e.scale.y = 1 - 0.94 * Math.max(0, 1 - Math.abs((t % 4) - 0.19) / 0.09);
+        e.scale.y =
+          sleep > 0.45
+            ? 0.05
+            : 1 - 0.94 * Math.max(0, 1 - Math.abs((t % 4) - 0.19) / 0.09);
         const k = i ? 1 : -1,
           swing = Math.max(0, k * Math.cos(stride)) * blend;
         const bend = sit
@@ -296,7 +307,7 @@ export function human(parent: T.Group, a = defaults) {
     },
   };
 }
-function pet(parent: T.Group, type: string) {
+export function pet(parent: T.Group, type: string) {
   const dog = !type.includes("cat"),
     c = type.startsWith("Black")
       ? ink
@@ -388,6 +399,7 @@ function pet(parent: T.Group, type: string) {
   };
 }
 export function cast(root: T.Group, free: (x: number, z: number) => boolean) {
+  let lastBehavior = "";
   let hero = human(root),
     friend = pet(root, "Orange cat"),
     style = "",
@@ -398,11 +410,52 @@ export function cast(root: T.Group, free: (x: number, z: number) => boolean) {
   const npcs = people.map(([x, z], i) => {
     const n = human(root, {
       ...defaults,
-      coat: ["#469188", "#d35345", "#df9c45", "#778fc9", "#995f91"][i % 5],
-      hair: [wood, ink, "#e4d0ad"][i % 3],
+      coat:
+        i === 12
+          ? "#192f50"
+          : ["#469188", "#d35345", "#df9c45", "#778fc9", "#995f91"][i % 5],
+      hair: i === 12 ? "#dddcd4" : [wood, ink, "#e4d0ad"][i % 3],
       style: i % 2 ? "Bun" : "Short",
     });
     n.root.position.set(x, height(x, z), z);
+    if (i === 12) {
+      n.pack.visible = false;
+      const navy = "#192c46",
+        brass = "#efbe59";
+      part(n.head, "post", navy, 0, 0.317, 0, 0.77, 0.16);
+      part(n.head, "post", brass, 0, 0.26, 0, 0.78, 0.025);
+      part(n.head, "round", navy, 0, 0.232, 0.29, 0.63, 0.059, 0.46);
+      part(n.head, "orb", brass, 0, 0.33, 0.39, 0.09);
+      for (const s of [-1, 1]) {
+        part(
+          n.head,
+          "round",
+          "#e6e1d5",
+          s * 0.135,
+          0.052,
+          0.318,
+          0.14,
+          0.035,
+          0.04,
+          s * 0.13,
+        );
+        part(
+          n.head,
+          "round",
+          "#dedbd5",
+          s * 0.05,
+          -0.139,
+          0.323,
+          0.123,
+          0.061,
+          0.04,
+          -s * 0.27,
+        );
+      }
+      part(n.body, "box", brass, 0.118, 0.29, 0.18, 0.13, 0.058, 0.035);
+      for (let j = 0; j < 3; j++)
+        part(n.body, "orb", brass, 0, 0.24 - j * 0.093, 0.211, 0.036);
+    }
     if (i === 2 || i === 0) {
       part(
         n.body,
@@ -441,7 +494,20 @@ export function cast(root: T.Group, free: (x: number, z: number) => boolean) {
     }
     return n;
   });
-  return (dt: number, v: number) => {
+  const castState = {
+    npcs,
+    get companion() {
+      return friend.root.position;
+    },
+  };
+  let savedPet: { point: T.Vector3; face: number } | undefined;
+  return (
+    dt: number,
+    v: number,
+    npcTime: number,
+    anchor: T.Vector3,
+    frame?: import("./campaign/timeline").Frame,
+  ) => {
     const a = state().s,
       key = [a.gender, a.skin, a.coat, a.hair, a.bag, a.style, a.pet].join();
     if (style !== key) {
@@ -460,97 +526,189 @@ export function cast(root: T.Group, free: (x: number, z: number) => boolean) {
       photo = state().menu === "Photo";
     hero.root.visible = friend.root.visible = state().menu !== "Welcome";
     hero.root.position.copy(p);
-    hero.root.rotation.y = g.face;
+    hero.root.rotation.y = frame?.player?.face ?? g.face;
+    if (frame?.player) hero.root.position.set(...frame.player.point);
     hero.move(
       t,
-      v,
-      photo
-        ? g.pose
-        : g.sit
-          ? "Sit"
-          : g.ride === "Bike"
-            ? "Bike"
-            : g.timer > t
-              ? g.action
-              : Math.abs(g.vy) > 0.5 && p.y > height(p.x, p.z) + 0.09
-                ? "Jump"
-                : "",
+      frame?.player?.speed ?? v,
+      frame
+        ? ""
+        : photo
+          ? g.pose
+          : g.sit
+            ? "Sit"
+            : g.ride === "Bike"
+              ? "Bike"
+              : g.timer > t
+                ? g.action
+                : Math.abs(g.vy) > 0.5 && p.y > height(p.x, p.z) + 0.09
+                  ? "Jump"
+                  : "",
     );
     const pos = friend.root.position;
-    idle = v > 0.2 ? 0 : idle + dt;
-    if (g.action === "Pet" && g.timer > t && !g.ride) {
-      pos.copy(p);
-      pos.x += 0.78 * Math.sin(g.face);
-      pos.z += 0.78 * Math.cos(g.face);
-      friend.root.rotation.y = g.face + Math.PI;
-    }
-    const dx = p.x - pos.x,
-      dz = p.z - pos.z,
-      dist = Math.hypot(dx, dz);
-    let mode = g.ride
-      ? "Vehicle"
-      : g.timer > t && g.action === "Pet"
-        ? "Pet"
-        : dist > 3
-          ? "Run"
-          : dist > 1.24
-            ? "Follow"
-            : idle > 24
-              ? "Sleep"
-              : idle > 5
-                ? "Sit"
-                : "Idle";
-    if (g.ride) {
-      pos.copy(p);
-      pos.x += g.ride === "Bike" ? 0.68 * Math.sin(g.face) : 0.6;
-      pos.z += g.ride === "Bike" ? 0.68 * Math.cos(g.face) : 0;
-      pos.y += g.ride === "Bike" ? 1 : 0;
-      friend.root.rotation.y = g.face;
+    let mode = "Idle";
+    const forestStep =
+      !frame && !guide.active && !savedPet
+        ? guideForest(pos, dt, free)
+        : undefined;
+    if (frame && frame.scene !== "S06") {
+      savedPet ??= { point: pos.clone(), face: friend.root.rotation.y };
+      if (frame.pet) {
+        pos.set(...frame.pet.point);
+        friend.root.rotation.y = frame.pet.face;
+        mode = frame.pet.speed > 0 ? "Follow" : "Idle";
+      }
+      if (frame.scene === "S10b" && frame.time >= 8) mode = "Pet";
+      if (frame.scene === "S07" && frame.time >= 29) mode = "Pet";
+      if (frame.scene === "S04b") {
+        friend.root.rotation.y = -Math.PI / 2;
+        mode = "Sit";
+      }
+      if (frame.scene === "S03b") {
+        friend.root.rotation.y = Math.atan2(-11.5 - pos.x, -202.8 - pos.z);
+        mode = "Pet";
+      }
+    } else if (guide.active) {
+      savedPet = undefined;
+      const step = lead(pos, dt, free);
+      friend.root.rotation.y = step.face;
+      mode = step.moving
+        ? "Follow"
+        : guide.girl
+          ? "Pet"
+          : guide.time < 4
+            ? "Pet"
+            : "Sit";
+    } else if (g.railPet !== null) {
+      savedPet = undefined;
+      const dest = g.railPet;
+      if (g.railStart || Math.abs(pos.x - 1100) > 9) {
+        pos.set(1100, 0, 8);
+        g.railStart = false;
+      }
+      pos.x = 1100;
+      pos.y = 0;
+      pos.z = Math.max(dest, pos.z - dt * 2.15);
+      g.railArrived = pos.z === dest;
+      friend.root.rotation.y = Math.PI;
+      mode = pos.z > dest ? "Follow" : "Sit";
+    } else if (forestStep) {
+      friend.root.rotation.y = forestStep.face;
+      mode = forestStep.moving ? "Follow" : "Sit";
+    } else if (noticing() && pos.distanceTo(p) < 4) {
+      mode = "Sit";
+      friend.root.rotation.y = Math.atan2(p.x + 2 - pos.x, p.z - 1.7 - pos.z);
     } else {
-      if (idle > 7 && idle < 12 && mode === "Sit") {
-        mode = "Explore";
-        friend.root.rotation.y += dt;
+      if (savedPet) {
+        pos.copy(savedPet.point);
+        friend.root.rotation.y = savedPet.face;
+        savedPet = undefined;
+      }
+      idle = v > 0.2 ? 0 : idle + dt;
+      if (g.action === "Pet" && g.timer > t && !g.ride) {
+        pos.copy(p);
+        const tx = p.x + 0.78 * Math.sin(g.face),
+          tz = p.z + 0.78 * Math.cos(g.face);
+        if (g.room !== "Sunken Plaza" || free(tx, tz)) pos.set(tx, p.y, tz);
+        friend.root.rotation.y = g.face + Math.PI;
+      }
+      const dx = p.x - pos.x,
+        dz = p.z - pos.z,
+        dist = Math.hypot(dx, dz);
+      mode = g.ride
+        ? "Vehicle"
+        : g.timer > t && g.action === "Pet"
+          ? "Pet"
+          : dist > 3
+            ? "Run"
+            : dist > 1.24
+              ? "Follow"
+              : idle > 24
+                ? "Sleep"
+                : idle > 5
+                  ? "Sit"
+                  : "Idle";
+      if (g.ride) {
+        pos.copy(p);
+        pos.x += g.ride === "Bike" ? 0.68 * Math.sin(g.face) : 0.6;
+        pos.z += g.ride === "Bike" ? 0.68 * Math.cos(g.face) : 0;
+        pos.y += g.ride === "Bike" ? 1 : 0;
+        friend.root.rotation.y = g.face;
+      } else {
+        if (idle > 7 && idle < 12 && mode === "Sit") {
+          mode = "Explore";
+          friend.root.rotation.y += dt;
+          pos.y = height(pos.x, pos.z);
+        } else if (dist > 1.24 || dist < 0.68) {
+          const angle =
+            Math.atan2(dx, dz) + (dist < 0.68 ? Math.PI : 0.14 * Math.sin(t));
+          friend.root.rotation.y = angle;
+          const step = dt * (mode === "Run" ? 9 : Math.max(3, v + 0.3)),
+            x = pos.x + step * Math.sin(angle),
+            z = pos.z + step * Math.cos(angle);
+          if (free(x, z)) {
+            pos.set(x, height(x, z), z);
+            stuck = 0;
+          } else stuck += dt;
+          if (dist > 9 || stuck > 1.2) {
+            pos.copy(p);
+            if (free(p.x + 1, p.z)) pos.x += 1;
+            stuck = 0;
+          }
+        } else stuck = 0;
         pos.y = height(pos.x, pos.z);
-      } else if (dist > 1.24 || dist < 0.68) {
-        const angle =
-          Math.atan2(dx, dz) + (dist < 0.68 ? Math.PI : 0.14 * Math.sin(t));
-        friend.root.rotation.y = angle;
-        const step = dt * (mode === "Run" ? 9 : Math.max(3, v + 0.3)),
-          x = pos.x + step * Math.sin(angle),
-          z = pos.z + step * Math.cos(angle);
-        if (free(x, z)) {
-          pos.set(x, height(x, z), z);
-          stuck = 0;
-        } else stuck += dt;
-        if (dist > 9 || stuck > 1.2) {
-          pos.copy(p);
-          if (free(p.x + 1, p.z)) pos.x += 1;
-          stuck = 0;
-        }
-      } else stuck = 0;
-      pos.y = height(pos.x, pos.z);
+      }
+      if (state().menu === "Character") {
+        pos.copy(p);
+        pos.x += 0.89 * Math.cos(g.face);
+        pos.z -= 0.89 * Math.sin(g.face);
+        friend.root.rotation.y = g.face;
+      }
     }
-    if (state().menu === "Character") {
+    if (g.room === "Cloud Islands" && p.z < -32 && p.z > -51 && g.vy) {
       pos.copy(p);
-      pos.x += 0.89 * Math.cos(g.face);
-      pos.z -= 0.89 * Math.sin(g.face);
-      friend.root.rotation.y = g.face;
+      pos.y += 0.74;
+      pos.x += 0.52;
+      mode = "Sit";
     }
-    heroShade(p.x, p.y, p.z);
+    const hp = hero.root.position;
+    heroShade(hp.x, hp.y, hp.z);
     petShade(pos.x, pos.y, pos.z);
+    if (!frame && !photo && !state().menu && lastBehavior !== mode) {
+      lastBehavior = mode;
+      events.emit("PET_BEHAVIOR_CHANGED", mode);
+    }
+    friend.root.rotation.z = noticing() ? 0.13 * Math.sin(t * 3) : 0;
+    if (
+      !guide.active &&
+      g.room === "Home" &&
+      campaign.hasStoryFlag("resetSeen") &&
+      t % 14 < 2 &&
+      v === 0
+    )
+      friend.root.rotation.y = Math.atan2(603 - pos.x, -4 - pos.z);
     friend.move(t, photo ? g.petPose : mode);
     npcs.forEach((n, i) => {
+      const t = npcTime;
+      if (guide.frozen || frame?.freeze.npc) {
+        n.root.visible = n.root.position.distanceToSquared(anchor) < 2500;
+        return;
+      }
       const [x, z] = people[i],
-        walk = i % 2 && i !== 9 && i !== 11 && a.hour > 6 && a.hour < 20;
+        walk =
+          campaign.getCampaignState().ending === "D" && (i === 0 || i === 10)
+            ? a.hour > 5 && a.hour < 22
+            : i % 2 && i !== 9 && i !== 11 && a.hour > 6 && a.hour < 20;
       n.root.position.x = x + (walk ? Math.sin(t * 0.45 + i) * 2 : 0);
       n.root.position.y = height(n.root.position.x, z);
       n.root.rotation.y =
-        n.root.position.distanceTo(p) < 3
-          ? Math.atan2(p.x - n.root.position.x, p.z - z)
+        n.root.position.distanceTo(hp) < 3
+          ? Math.atan2(hp.x - n.root.position.x, hp.z - z)
           : walk
             ? Math.sign(Math.cos(t * 0.45 + i)) * 1.57
             : -0.6;
-      n.root.visible = !g.room && n.root.position.distanceToSquared(p) < 2500;
+      n.root.visible =
+        !g.room && n.root.position.distanceToSquared(anchor) < 2500;
       if (i === 9) n.root.rotation.y = 1.57;
       n.move(
         t + i,
@@ -564,6 +722,11 @@ export function cast(root: T.Group, free: (x: number, z: number) => boolean) {
               : "",
       );
     });
-    return npcs;
+    if (frame?.scene === "S02") hero.head.rotation.x = -0.54;
+    if (guide.frozen) return castState;
+    const ben = npcs[12];
+    ben.head.rotation.y +=
+      0.53 * Math.pow(Math.max(0, Math.sin(npcTime * 0.62)), 7);
+    return castState;
   };
 }

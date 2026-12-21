@@ -1,8 +1,12 @@
+import { buildings, secrets as secretIds } from "./campaign/ids";
+import { discoverSecret } from "./campaign/game";
 import { ridges, landmarks } from "./landmarks";
 import { landMesh, landscaping } from "./landscape";
 import { gardens } from "./gardens";
 import { square } from "./square";
 import { elevation, plazaFloor } from "./masonry";
+import { heldClock } from "./campaign/hints";
+import { campaign as lakeCampaign } from "./campaign/controller";
 import * as T from "three";
 import {
   part,
@@ -26,13 +30,20 @@ import {
 } from "./layout";
 import { state, g, p, edit, talk, toast } from "./state";
 export const actions: {
+  anchor: string;
   x: number;
   z: number;
   label: string;
   run: () => void;
 }[] = [];
-export function action(x: number, z: number, label: string, run: () => void) {
-  actions.push({ x, z, label, run });
+export function action(
+  anchor: string,
+  x: number,
+  z: number,
+  label: string,
+  run: () => void,
+) {
+  actions.push({ anchor, x, z, label, run });
 }
 export function build(root: T.Group) {
   const r = joint(root),
@@ -114,7 +125,7 @@ export function build(root: T.Group) {
     for (let i = 0; i < 3; i++)
       box("#ad6741", x, y + 0.5, z + i * 0.22 - 0.22, 2.4, 0.11, 0.204);
     box(wood, x, y + 0.86, z - 0.32, 2.4, 0.48, 0.1);
-    action(x, z, "Sit", () => {
+    action("bench." + x + "." + z, x, z, "Sit", () => {
       p.set(x, y + 0.13, z);
       g.face = 0;
       g.sit = true;
@@ -225,7 +236,13 @@ export function build(root: T.Group) {
         );
       }
       sign(x, y + 3.83, z + 3.92, name);
-      action(x, z + 4.35, "Enter " + name, () => enter(name));
+      action(
+        "enter:" + buildings[name as keyof typeof buildings],
+        x,
+        z + 4.35,
+        "Enter " + name,
+        () => enter(name),
+      );
     } else {
       flowers(x - 2.6, z + 4.3, 7);
       if (x < 0) {
@@ -351,10 +368,13 @@ gl_Position=projectionMatrix*mvPosition;`,
     };
   }
 
+  const centerSpan = joint(live);
   for (const z of bridges) {
     const x = river(z);
     for (let X = -214; X < 215; X += 2) {
-      box(X > 70 ? "#909096" : "#e3c394", X, -0.112, z, 2.06, 0.25, 7.5);
+      if (!z && X >= 42 && X <= 56)
+        part(centerSpan, "box", "#e3c394", X, -0.112, z, 2.06, 0.25, 7.5);
+      else box(X > 70 ? "#909096" : "#e3c394", X, -0.112, z, 2.06, 0.25, 7.5);
       if (X > 70 && X % 6 === 0) box(cream, X, 0.026, z, 2, 0.02, 0.15);
     }
     for (const k of [-1, 1]) {
@@ -363,7 +383,9 @@ gl_Position=projectionMatrix*mvPosition;`,
         post(z ? wood : cream, x + i, 0.52, z + k * 3.72, 0.27, 1.14);
     }
     for (let i = -9; i <= 9; i++)
-      box(z ? "#b07951" : "#d6bd9e", x + i, 0.015, z, 0.96, 0.054, 7.55);
+      if (!z && Math.abs(i) < 8)
+        part(centerSpan, "box", "#d6bd9e", x + i, 0.015, z, 0.96, 0.054, 7.55);
+      else box(z ? "#b07951" : "#d6bd9e", x + i, 0.015, z, 0.96, 0.054, 7.55);
     for (let i = -195; i < 215; i += 21)
       if (Math.abs(i - x) > 8) lamp(i, z + 4.4);
   }
@@ -371,6 +393,7 @@ gl_Position=projectionMatrix*mvPosition;`,
     const x = rand() * 460 - 230,
       z = rand() * 391 - 222;
     if (
+      (z < -184 && Math.abs(x) < 18) ||
       secrets.some(([u, v]) => Math.hypot(x - u, z - v) < 7) ||
       Math.abs(x - river(z)) < 13 ||
       (Math.abs(x) < 31 && Math.abs(z) < 32) ||
@@ -440,6 +463,7 @@ gl_Position=projectionMatrix*mvPosition;`,
           post(wood, x + i, y + 0.61, z + k * 10, 0.21, 1.22);
       }
     }
+  let millTime = 0;
   const mill = joint(live, -105, 9, -83);
   post(cream, -105, 5, -86, 5.78, 10);
   solid(-105, -86, 5, 10);
@@ -506,7 +530,7 @@ gl_Position=projectionMatrix*mvPosition;`,
   solid(0, 0, 4.7, 0.88);
   post("#aa9181", 0, 0.24, 0, 5.8, 0.48);
   post(stone, 0, 0.55, 0, 5.53, 0.34);
-  post(water, 0, 0.74, 0, 5.18, 0.1);
+  const fountainLevel = part(live, "post", water, 0, 0.74, 0, 5.18, 0.1);
   for (let j = 0; j < 2; j++) {
     post(stone, 0, 1.2 + j, 0, 0.85 - j * 0.34, 1);
     post(stone, 0, 1.69 + j, 0, 2.79 - j * 1.3, 0.26);
@@ -608,7 +632,7 @@ gl_Position=projectionMatrix*mvPosition;`,
       }
       box(wood, x, y + 4, z, 4.5, 0.24, 0.24);
       part(swing, "box", wood, 0, -3.3, 0, 2, 0.13, 0.61);
-      action(x, z, "Swing", () => {
+      action("memory.swing", x, z, "Swing", () => {
         g.sit = true;
         g.action = "Swing";
         g.face = 0;
@@ -620,10 +644,14 @@ gl_Position=projectionMatrix*mvPosition;`,
       post(wood, x, y + 0.07, z, 7, 0.19);
       bench(x, z - 1);
     }
-    if (i > 0 && i !== 4) action(x, z, n, () => talk(n, msg));
+    if (i > 0 && i !== 4)
+      action("secret:" + secretIds[n as keyof typeof secretIds], x, z, n, () =>
+        talk(n, msg),
+      );
   });
-  let feeding = 0;
-  action(0, 188, "Feed ducks", () => {
+  let feeding = 0,
+    visited = "";
+  action("shore.pier", 0, 188, "Feed ducks", () => {
     feeding = g.t + 12;
     toast("Three little heads turn at once.");
   });
@@ -738,6 +766,30 @@ gl_Position=projectionMatrix*mvPosition;`,
     box("#58737b", 169 + j * 0.96, 0.06, 91, 0.82, 0.11, 1.78);
   for (const k of [-1, 1]) box(ink, 178, 0.19, 91 + k * 0.58, 20, 0.14, 0.1);
   sign(179, 5, 85.84, "East Station");
+  for (const [i, line] of [
+    "18:10   Meadow",
+    "18:32   Harbor",
+    "19:05   - - -",
+  ].entries())
+    sign(174.6, 2.55 - 0.7 * i, 86.2, line);
+  for (const x of [173.4, 175.8]) box(wood, x, 1.5, 86, 0.13, 3, 0.13);
+  for (let i = 0; i < 7; i++) {
+    const a = (i * 2 * Math.PI) / 7;
+    part(
+      r,
+      "dot",
+      "#b98243",
+      2.47 * Math.sin(a),
+      0.84,
+      2.47 * Math.cos(a),
+      0.19,
+      0.09,
+      0.19 + i * 0.02,
+    );
+  }
+  for (const z of [6, 8]) box(wood, 41, 0.28, z, 0.5, 0.56, 0.16);
+  box(wood, 41, 0.61, 7, 0.84, 0.14, 2.5);
+  box(wood, 40.6, 1, 7, 0.15, 0.76, 2.5);
   const flock = Array.from({ length: 13 }, (_, i) => {
     const a = joint(live),
       sheep = i > 7;
@@ -790,7 +842,7 @@ gl_Position=projectionMatrix*mvPosition;`,
   const glow = new T.PointLight("#ff943a", 8, 8);
   glow.position.y = 1;
   fire.add(glow);
-  action(15, 183, "Rest by the fire", () => {
+  action("shore.fire", 15, 183, "Rest by the fire", () => {
     g.sit = true;
     g.face = 0;
     g.yaw = Math.PI;
@@ -868,28 +920,43 @@ transformed.x+=.023*(position.y+.5)*sin(breeze+instanceMatrix[3].x*.5+instanceMa
   const treeBatches = (r.children as T.InstancedMesh[]).filter(
     (m) => m.geometry === shapes.orb,
   );
-  return (t: number, night: number) => {
+  return (
+    t: number,
+    night: number,
+    waterTime: number,
+    anchor: T.Vector3,
+    frame?: Pick<import("./campaign/timeline").Frame, "hour" | "light">,
+  ) => {
     for (const mesh of treeBatches) {
       const s = mesh.boundingSphere!;
       mesh.geometry =
-        s.center.distanceTo(p) - s.radius >
+        s.center.distanceTo(anchor) - s.radius >
         (state().s.quality === "High" ? 89 : 42)
           ? shapes.dot
           : shapes.orb;
     }
     for (const m of stream.children) {
       const wave = ((m as T.Mesh).material as T.Material).userData.wave;
-      if (wave) wave.value = t * (state().s.weather === "Rain" ? 5 : 1.6);
+      if (wave)
+        wave.value = waterTime * (state().s.weather === "Rain" ? 5 : 1.6);
     }
-    if (!g.room && !g.ride)
+    let nearby = "";
+    if (!frame && !g.room && !g.ride && !state().menu)
       for (const [x, z, n] of secrets)
-        if (Math.hypot(x - p.x, z - p.z) < 5 && !state().s.found.includes(n)) {
-          edit({ found: [...state().s.found, n] });
-          toast("Discovered · " + n);
+        if (Math.hypot(x - p.x, z - p.z) < 5) {
+          nearby = n;
+          const first = !state().s.found.includes(n);
+          if (first) {
+            edit({ found: [...state().s.found, n] });
+            toast("Discovered · " + n);
+          }
+          if (first || visited !== n) discoverSecret(n, first);
+          break;
         }
+    if (!state().menu || state().menu === "Welcome") visited = nearby;
     falls.children.forEach((m, i) => {
-      m.position.y = 2.16 - ((t * 3 + i * 0.37) % 1) * 0.55;
-      m.position.z = Math.sin(t * 6 + i) * 0.13;
+      m.position.y = 2.16 - ((waterTime * 3 + i * 0.37) % 1) * 0.55;
+      m.position.z = Math.sin(waterTime * 6 + i) * 0.13;
     });
     const riding = g.sit && g.action === "Swing";
     swing.rotation.x = Math.sin(1.4 * t) * (riding ? 0.42 : 0.06);
@@ -900,7 +967,7 @@ transformed.x+=.023*(position.y+.5)*sin(breeze+instanceMatrix[3].x*.5+instanceMa
     for (const m of trim.children as T.InstancedMesh[]) {
       const s = m.boundingSphere!;
       m.visible =
-        s.center.distanceTo(p) - s.radius <
+        s.center.distanceTo(anchor) - s.radius <
         (state().s.quality === "Low" ? 16 : 32);
     }
     breeze.value = t * (state().s.weather === "Windy" ? 4 : 1.45);
@@ -918,27 +985,55 @@ transformed.x+=.023*(position.y+.5)*sin(breeze+instanceMatrix[3].x*.5+instanceMa
         a.position.set(
           -10 + i * 1.22 + u,
           -1.78 + 0.063 * Math.sin(t * 3 + i),
-          194 + v - (feeding > t ? 1.84 : 0),
+          194 + v - (feeding > g.t ? 1.84 : 0),
         );
       else a.position.set(-90 + (i - 8) * 3 + u, 0.62, -54 + v);
     });
-    beam.rotation.y = t * 0.71;
-    beam.visible = night > 0.2;
+    const pointed = lakeCampaign.getCampaignState().puzzles.includes("P05");
+    beam.rotation.y = pointed ? -Math.atan2(23, 11) : t * 0.71;
+    beam.rotation.z = pointed ? -0.73 : 0;
+    beam.visible = night > 0.2 || pointed;
     fire.scale.y = 1 + Math.sin(t * 11) * 0.13;
     for (const o of live.children)
       if (o.name === "plaza") (o as T.PointLight).intensity = night * 16;
-    mill.rotation.z = t * 0.58;
+    if (
+      !lakeCampaign.getCampaignState().active.includes("MQ07") ||
+      lakeCampaign.getCampaignState().puzzles.includes("P07")
+    )
+      mill.rotation.z += Math.min(0.08, Math.max(0, t - millTime)) * 0.58;
+    millTime = t;
     car.position.set(139 + 60 * Math.sin(t * 0.16), 0, -1.7);
-    stream.position.x = Math.sin(t) * 0.18;
+    stream.position.x = Math.sin(waterTime) * 0.18;
     for (const m of glass.children) {
       const mat = (m as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>)
         .material;
       mat.emissive.set("#ffab41").multiplyScalar(night * 2.6);
     }
-    hands[0].rotation.z = (-state().s.hour * Math.PI) / 6;
-    hands[1].rotation.z = -state().s.hour * Math.PI * 2;
+    centerSpan.visible =
+      !lakeCampaign.hasCompletedCinematic("S06a") ||
+      lakeCampaign.getCampaignState().puzzles.includes("P12");
+    const stuck =
+      lakeCampaign
+        .getCampaignState()
+        .active.some((id) => id === "MQ09" || id === "MQ10") &&
+      !lakeCampaign.hasCompletedCinematic("S06a");
+    hands[0].rotation.z =
+      (-(stuck || heldClock()
+        ? 11 + 47 / 60
+        : (frame?.hour ?? state().s.hour)) *
+        Math.PI) /
+      6;
+    hands[1].rotation.z =
+      -(stuck || heldClock() ? 11 + 47 / 60 : (frame?.hour ?? state().s.hour)) *
+      Math.PI *
+      2;
     distant(night);
-    jets(t);
+    fountainLevel.position.y = lakeCampaign
+      .getCampaignState()
+      .clues.includes("fountainLetter")
+      ? 0.63
+      : 0.74;
+    jets(waterTime);
   };
 }
 import { enter } from "./rooms";
